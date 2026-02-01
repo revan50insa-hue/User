@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FF Tournament</title>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+
+<style>
+body {
+  margin:0;
+  font-family: Arial, sans-serif;
+  background: radial-gradient(circle, #111 20%, #000 80%);
+  color:white;
+}
+
+.hidden { display:none; }
+
+.header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:10px;
+  background:#0b0b0b;
+  border-bottom:2px solid #ff9f00;
+}
+
+.header h2 {
+  margin:0;
+  color:#ff9f00;
+}
+
+.icon {
+  font-size:22px;
+  margin-left:10px;
+  cursor:pointer;
+}
+
+.card {
+  background:#141414;
+  margin:10px;
+  padding:10px;
+  border-radius:10px;
+  box-shadow:0 0 10px rgba(255,159,0,0.4);
+}
+
+button {
+  width:100%;
+  padding:10px;
+  background:#ff9f00;
+  border:none;
+  color:black;
+  font-weight:bold;
+  border-radius:6px;
+  cursor:pointer;
+}
+
+input {
+  width:100%;
+  padding:10px;
+  margin:5px 0;
+  border-radius:6px;
+  border:none;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginBox" class="card">
+  <h2>🔥 FF Tournament Login</h2>
+  <input id="email" placeholder="Email">
+  <input id="password" type="password" placeholder="Password">
+  <button onclick="login()">Login</button>
+  <button onclick="signup()">Sign Up</button>
+  <p onclick="forgot()" style="color:#ff9f00;cursor:pointer;">Forgot Password?</p>
+</div>
+
+<!-- HOME -->
+<div id="home" class="hidden">
+  <div class="header">
+    <span id="userEmail"></span>
+    <h2>FF TOURNAMENT</h2>
+    <div>
+      <span class="icon" onclick="loadNotifications()">🔔</span>
+      <span class="icon" onclick="loadHistory()">🕘</span>
+    </div>
+  </div>
+
+  <div id="matches"></div>
+</div>
+
+<script>
+// Firebase Config
+firebase.initializeApp({
+  apiKey: "AIzaSyArqJycgZtlLpM7KQ2T9h-e2eJUHtMg-TY",
+  authDomain: "tff-earns.firebaseapp.com",
+  projectId: "tff-earns",
+  storageBucket: "tff-earns.firebasestorage.app",
+  messagingSenderId: "762695597074",
+  appId: "1:762695597074:web:bd7a8df2df2806d5b26ccb"
+});
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// Auth State
+auth.onAuthStateChanged(user=>{
+  if(user){
+    loginBox.classList.add("hidden");
+    home.classList.remove("hidden");
+    userEmail.innerText = user.email;
+    loadMatches();
+  }
+});
+
+// Login
+function login(){
+  auth.signInWithEmailAndPassword(email.value, password.value)
+  .catch(e=>alert(e.message));
+}
+
+// Signup
+function signup(){
+  auth.createUserWithEmailAndPassword(email.value, password.value)
+  .catch(e=>alert(e.message));
+}
+
+// Forgot
+function forgot(){
+  auth.sendPasswordResetEmail(email.value)
+  .then(()=>alert("Reset email sent"));
+}
+
+// Load Matches
+function loadMatches(){
+  matches.innerHTML="";
+  db.collection("matches").onSnapshot(snap=>{
+    snap.forEach(doc=>{
+      let m = doc.data();
+      matches.innerHTML += `
+        <div class="card">
+          <img src="${m.image}" width="100%" style="border-radius:8px">
+          <h3>${m.name}</h3>
+          <p>${m.dateTime}</p>
+          <p>Slots: ${m.joinedCount}/${m.totalSlots}</p>
+          <button onclick="joinMatch('${doc.id}')">Join</button>
+        </div>`;
+    });
+  });
+}
+
+// Join
+function joinMatch(id){
+  let name = prompt("Player Name");
+  let upi = prompt("UPI ID");
+  db.collection("joinRequests").add({
+    matchId:id,
+    userId:auth.currentUser.uid,
+    playerName:name,
+    upi:upi,
+    status:"pending"
+  });
+  alert("Payment pending approval");
+}
+
+// Notifications
+function loadNotifications(){
+  db.collection("notifications")
+  .where("userId","==",auth.currentUser.uid)
+  .get()
+  .then(s=>{
+    let txt="";
+    s.forEach(d=>txt+=d.data().text+"\n");
+    alert(txt || "No notifications");
+  });
+}
+
+// History
+function loadHistory(){
+  db.collection("history")
+  .where("userId","==",auth.currentUser.uid)
+  .get()
+  .then(s=>{
+    let txt="";
+    s.forEach(d=>txt+=d.data().matchId+"\n");
+    alert(txt || "No history");
+  });
+}
+</script>
+
+</body>
+</html>
